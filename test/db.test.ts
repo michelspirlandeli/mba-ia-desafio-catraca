@@ -65,6 +65,19 @@ test('withTransaction grava no sucesso e desfaz no erro', async () => {
   assert.equal(await currentName(), 'gravado');
 });
 
+test('a queda da conexão no meio da transação vira erro, sem derrubar o processo', async () => {
+  await assert.rejects(
+    withTransaction(t.pool, async (client) => {
+      const { rows } = await client.query('SELECT pg_backend_pid() AS pid');
+      const closed = new Promise((resolve) => client.once('end', resolve));
+      await t.pool.query('SELECT pg_terminate_backend($1)', [rows[0].pid]);
+      await closed;
+      await client.query('SELECT 1');
+    }),
+  );
+  assert.equal(await withTransaction(t.pool, async () => 'ok'), 'ok');
+});
+
 test('ids têm prefixo e formato verificável', () => {
   const id = newId('usr');
   assert.match(id, /^usr_[0-9a-z]{16}$/);

@@ -44,6 +44,25 @@ Tudo tem valor padrão. Para mudar, defina a variável antes do comando:
 
 Use os mesmos `CATRACA_PROJECT` e `CATRACA_PORT` em todos os comandos de um ambiente.
 
+## Vendas pela linha de comando
+
+Com o ambiente no ar, para exercitar a venda sem passar por um canal:
+
+```bash
+docker compose -p catraca exec app node src/cli/tickets.ts buy <eventId> <cartão> [--user <email>]
+docker compose -p catraca exec app node src/cli/tickets.ts show <ticketId>
+docker compose -p catraca exec app node src/cli/tickets.ts burst <eventId> <cartão> <n>
+```
+
+O final do cartão (16 dígitos) decide a resposta do gateway simulado:
+
+| Final | Resposta | Tempo |
+|---|---|---|
+| `0001` | Aprova | 2 a 5 s |
+| `0002` e qualquer outro | Recusa | 2 a 5 s |
+| `0003` | Aprova | 30 a 40 s |
+| `0004` | Recusa | 30 a 40 s |
+
 ## Documentação
 
 O [AGENTS.md](AGENTS.md) é a porta de entrada: mapa dos artefatos, regras do código e forma de trabalho.

@@ -13,7 +13,7 @@ import {
   publishEvent,
   updateEvent,
 } from './events.ts';
-import { parseEventInput } from './input.ts';
+import { type EventErrors, parseEventInput } from './input.ts';
 import {
   eventForm,
   type FormState,
@@ -95,15 +95,21 @@ export function registerOrganizerRoutes(app: FastifyInstance, { pool }: AppConte
     organizerOnly,
     async (request: EventRequest, reply) => {
       const input = parseEventInput(request.body, new Date());
-      if (!input.ok) {
+      const { form } = input;
+      const reject = async (errors: EventErrors) => {
         const event = await ownedEvent(request);
         if (!event) return reply.callNotFound();
         if (event.cancelledAt) return finishChange(request, reply, 'cancelled');
-        const { form, errors } = input;
         return renderManagement(reply, request, { event, status: 422, form, errors });
-      }
+      };
+      if (!input.ok) return reject(input.errors);
+
       const key = { eventId: request.params.id, organizerId: organizerId(request) };
-      return finishChange(request, reply, await updateEvent(pool, key, input.value));
+      const result = await updateEvent(pool, key, input.value);
+      if (result === 'capacity_below_occupied') {
+        return reject({ capacity: 'A lotação não pode ser menor que as vagas já ocupadas.' });
+      }
+      return finishChange(request, reply, result);
     },
   );
 

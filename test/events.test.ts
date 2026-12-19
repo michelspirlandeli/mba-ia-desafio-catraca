@@ -15,7 +15,7 @@ import {
 } from '../src/events/events.ts';
 import type { EventInput } from '../src/events/input.ts';
 import { newId } from '../src/ids.ts';
-import { createTestApp, type TestApp } from './helpers.ts';
+import { createTestApp, type TestApp, userIdByEmail, waitForBlocked } from './helpers.ts';
 
 let t: TestApp;
 let organizerId: string;
@@ -36,15 +36,10 @@ const changed: EventInput = {
   priceCents: 12_345,
 };
 
-async function userId(email: string): Promise<string> {
-  const { rows } = await t.pool.query('SELECT id FROM users WHERE email = $1', [email]);
-  return rows[0].id;
-}
-
 before(async () => {
   t = await createTestApp();
-  organizerId = await userId(SEED_USERS.organizerA.email);
-  otherId = await userId(SEED_USERS.organizerB.email);
+  organizerId = await userIdByEmail(t.pool, SEED_USERS.organizerA.email);
+  otherId = await userIdByEmail(t.pool, SEED_USERS.organizerB.email);
 });
 after(() => t.close());
 
@@ -123,15 +118,7 @@ test('AC5: edição e publicação esperam a trava e enxergam o cancelamento', a
   await withTransaction(t.pool, async (client) => {
     assert.equal((await lockEvent(client, key.eventId))?.id, key.eventId);
     pending = Promise.all([updateEvent(t.pool, key, changed), publishEvent(t.pool, key)]);
-    const deadline = Date.now() + 5000;
-    for (let waiting = 0; waiting < 2; ) {
-      assert.ok(Date.now() < deadline, 'editar e publicar não esperaram a trava');
-      const { rows } = await t.pool.query(
-        `SELECT count(*)::int AS total FROM pg_stat_activity
-         WHERE datname = current_database() AND wait_event_type = 'Lock'`,
-      );
-      waiting = rows[0].total;
-    }
+    await waitForBlocked(t.pool, 2);
     await client.query('UPDATE events SET cancelled_at = now() WHERE id = $1', [key.eventId]);
   });
 

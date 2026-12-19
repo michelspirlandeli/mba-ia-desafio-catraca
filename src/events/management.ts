@@ -1,7 +1,9 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { Db } from '../db/pool.ts';
 import { formatAmount, formatDateTime, formatMoney, toDateTimeField } from '../format.ts';
 import { type Html, html } from '../http/html.ts';
 import { errorText, renderPage } from '../http/layout.ts';
+import { type Dashboard, getDashboard } from '../operations/dashboard.ts';
 import { type EventRecord, type EventState, eventState } from './events.ts';
 import type { EventErrors, EventForm } from './input.ts';
 
@@ -59,6 +61,20 @@ function detailsSection(event: EventRecord): Html {
   </section>`;
 }
 
+function dashboardSection(dashboard: Dashboard): Html {
+  return html`<section>
+    <h2>Painel</h2>
+    <dl>
+      <dt>Confirmados</dt><dd data-metric="confirmed">${dashboard.confirmed}</dd>
+      <dt>Pendentes</dt><dd data-metric="pending">${dashboard.pending}</dd>
+      <dt>Check-ins</dt><dd data-metric="checkins">${dashboard.checkIns}</dd>
+      <dt>Vagas disponíveis</dt><dd data-metric="available">${dashboard.availableSeats}</dd>
+      <dt>Receita</dt><dd data-metric="revenue">${formatMoney(dashboard.revenueCents)}</dd>
+      <dt>Estornados</dt><dd data-metric="refunded">${dashboard.refunded}</dd>
+    </dl>
+  </section>`;
+}
+
 function publishSection(event: EventRecord): Html | false {
   return (
     eventState(event) === 'draft' &&
@@ -83,17 +99,20 @@ function editSection(event: EventRecord, { form = currentValues(event), errors }
 }
 
 /** Página de gestão. Cada seção decide, pelo estado do evento, se aparece. */
-export function renderManagement(
+export async function renderManagement(
+  db: Db,
   reply: FastifyReply,
   request: FastifyRequest,
   { event, status, error, form, errors }: ManagementPage,
-): FastifyReply {
+): Promise<FastifyReply> {
+  const dashboard = await getDashboard(db, event);
   return renderPage(reply, request, {
     title: event.name,
     status,
     body: html`<p><a href="/organizador">Voltar para meus eventos</a></p>
       ${errorText(error)}
       ${detailsSection(event)}
+      ${dashboardSection(dashboard)}
       ${publishSection(event)}
       ${editSection(event, { form, errors })}`,
   });

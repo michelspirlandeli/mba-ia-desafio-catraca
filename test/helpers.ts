@@ -90,6 +90,12 @@ export function eventFields(fields: Partial<EventForm> = {}): EventForm {
   };
 }
 
+/** Números do painel, como aparecem na página de gestão. */
+export function shownMetrics(body: string): Record<string, string> {
+  const metrics = body.matchAll(/<dd data-metric="(\w+)">([^<]*)<\/dd>/g);
+  return Object.fromEntries(Array.from(metrics, ([, name, value]) => [name, value]));
+}
+
 export async function userIdByEmail(pool: Pool, email: string): Promise<string> {
   const { rows } = await pool.query<{ id: string }>('SELECT id FROM users WHERE email = $1', [
     email,

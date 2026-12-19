@@ -49,7 +49,7 @@ export function registerOrganizerRoutes(app: FastifyInstance, { pool }: AppConte
     if (result === 'ok') return reply.redirect(managementPath(request.params.id), 303);
     const event = result === 'cancelled' ? await ownedEvent(request) : null;
     if (!event) return reply.callNotFound();
-    return renderManagement(reply, request, {
+    return renderManagement(pool, reply, request, {
       event,
       status: 409,
       error: 'Este evento foi cancelado e não pode mais ser alterado.',
@@ -87,7 +87,7 @@ export function registerOrganizerRoutes(app: FastifyInstance, { pool }: AppConte
 
   app.get('/organizador/eventos/:id', organizerOnly, async (request: EventRequest, reply) => {
     const event = await ownedEvent(request);
-    return event ? renderManagement(reply, request, { event }) : reply.callNotFound();
+    return event ? renderManagement(pool, reply, request, { event }) : reply.callNotFound();
   });
 
   app.post(
@@ -100,7 +100,7 @@ export function registerOrganizerRoutes(app: FastifyInstance, { pool }: AppConte
         const event = await ownedEvent(request);
         if (!event) return reply.callNotFound();
         if (event.cancelledAt) return finishChange(request, reply, 'cancelled');
-        return renderManagement(reply, request, { event, status: 422, form, errors });
+        return renderManagement(pool, reply, request, { event, status: 422, form, errors });
       };
       if (!input.ok) return reject(input.errors);
 

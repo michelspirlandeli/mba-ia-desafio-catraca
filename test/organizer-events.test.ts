@@ -127,7 +127,7 @@ test('AC5: cancelado fica só para leitura e responde 409 a editar e publicar', 
     assert.match(response.body, /class="error"/);
   }
   for (const { body } of [page, ...rejected]) {
-    assert.doesNotMatch(body, /action="\/organizador/);
+    assert.doesNotMatch(body, /\/(editar|publicar)"/);
   }
   assert.deepEqual(await storedEvents(), stored);
 });

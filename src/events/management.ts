@@ -1,12 +1,19 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { Db } from '../db/pool.ts';
 import { formatAmount, formatDateTime, formatMoney, toDateTimeField } from '../format.ts';
 import { type Html, html } from '../http/html.ts';
 import { errorText, renderPage } from '../http/layout.ts';
+import { type Dashboard, getDashboard } from '../operations/dashboard.ts';
 import { type EventRecord, type EventState, eventState } from './events.ts';
 import type { EventErrors, EventForm } from './input.ts';
 
 export type FormState = { form?: EventForm; errors?: EventErrors };
-type ManagementPage = FormState & { event: EventRecord; status?: number; error?: string };
+type ManagementPage = FormState & {
+  event: EventRecord;
+  status?: number;
+  error?: string;
+  notice?: string;
+};
 
 export const STATE_LABELS: Record<EventState, string> = {
   draft: 'Rascunho',
@@ -59,6 +66,34 @@ function detailsSection(event: EventRecord): Html {
   </section>`;
 }
 
+function dashboardSection(dashboard: Dashboard): Html {
+  return html`<section>
+    <h2>Painel</h2>
+    <dl>
+      <dt>Confirmados</dt><dd data-metric="confirmed">${dashboard.confirmed}</dd>
+      <dt>Pendentes</dt><dd data-metric="pending">${dashboard.pending}</dd>
+      <dt>Check-ins</dt><dd data-metric="checkins">${dashboard.checkIns}</dd>
+      <dt>Vagas disponíveis</dt><dd data-metric="available">${dashboard.availableSeats}</dd>
+      <dt>Receita</dt><dd data-metric="revenue">${formatMoney(dashboard.revenueCents)}</dd>
+      <dt>Estornados</dt><dd data-metric="refunded">${dashboard.refunded}</dd>
+    </dl>
+  </section>`;
+}
+
+function checkInSection(event: EventRecord): Html | false {
+  return (
+    eventState(event) !== 'draft' &&
+    html`<section>
+      <h2>Check-in</h2>
+      <form class="stack" method="post" action="${managementPath(event.id)}/check-in">
+        <label for="code">Código do ingresso</label>
+        <input id="code" name="code" autocomplete="off" autocapitalize="characters">
+        <button type="submit">Registrar entrada</button>
+      </form>
+    </section>`
+  );
+}
+
 function publishSection(event: EventRecord): Html | false {
   return (
     eventState(event) === 'draft' &&
@@ -83,17 +118,22 @@ function editSection(event: EventRecord, { form = currentValues(event), errors }
 }
 
 /** Página de gestão. Cada seção decide, pelo estado do evento, se aparece. */
-export function renderManagement(
+export async function renderManagement(
+  db: Db,
   reply: FastifyReply,
   request: FastifyRequest,
-  { event, status, error, form, errors }: ManagementPage,
-): FastifyReply {
+  { event, status, error, notice, form, errors }: ManagementPage,
+): Promise<FastifyReply> {
+  const dashboard = await getDashboard(db, event);
   return renderPage(reply, request, {
     title: event.name,
     status,
     body: html`<p><a href="/organizador">Voltar para meus eventos</a></p>
       ${errorText(error)}
+      ${notice !== undefined && html`<p class="notice" role="status"><strong>${notice}</strong></p>`}
       ${detailsSection(event)}
+      ${dashboardSection(dashboard)}
+      ${checkInSection(event)}
       ${publishSection(event)}
       ${editSection(event, { form, errors })}`,
   });

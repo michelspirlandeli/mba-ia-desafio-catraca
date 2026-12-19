@@ -14,7 +14,6 @@ export function isId(prefix: string, value: unknown): value is string {
   return (
     typeof value === 'string' &&
     value.startsWith(`${prefix}_`) &&
-    /^[0-9a-z]{16}$/.test(value.slice(prefix.length + 1)) &&
-    value.length === prefix.length + 1 + LENGTH
+    /^[0-9a-z]{16}$/.test(value.slice(prefix.length + 1))
   );
 }

@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { requireRole } from '../accounts/guard.ts';
 import type { AppContext } from '../app.ts';
+import { cancelEvent } from '../cancellation/cancellation.ts';
 import { formatDateTime } from '../format.ts';
 import { formField } from '../http/form.ts';
 import { html } from '../http/html.ts';
@@ -121,6 +122,26 @@ export function registerOrganizerRoutes(app: FastifyInstance, { pool }: AppConte
     async (request: EventRequest, reply) => {
       const key = { eventId: request.params.id, organizerId: organizerId(request) };
       return finishChange(request, reply, await publishEvent(pool, key));
+    },
+  );
+
+  app.post(
+    '/organizador/eventos/:id/cancelar',
+    organizerOnly,
+    async (request: EventRequest, reply) => {
+      const key = { eventId: request.params.id, organizerId: organizerId(request) };
+      const result = await cancelEvent(pool, key);
+      if (result !== 'not_published') {
+        // Repetir o cancelamento não é erro: o evento já está como pedido.
+        return finishChange(request, reply, result === 'not_found' ? result : 'ok');
+      }
+      const event = await ownedEvent(request);
+      if (!event) return reply.callNotFound();
+      return renderManagement(pool, reply, request, {
+        event,
+        status: 409,
+        error: 'Só um evento publicado pode ser cancelado.',
+      });
     },
   );
 

@@ -117,6 +117,20 @@ function editSection(event: EventRecord, { form = currentValues(event), errors }
   );
 }
 
+function cancelSection(event: EventRecord): Html | false {
+  return (
+    eventState(event) === 'published' &&
+    html`<section>
+      <h2>Cancelar</h2>
+      <p>O cancelamento é irreversível: o evento sai de venda, os ingressos confirmados são
+        estornados e os pendentes são cancelados.</p>
+      <form method="post" action="${managementPath(event.id)}/cancelar">
+        <button type="submit">Cancelar evento</button>
+      </form>
+    </section>`
+  );
+}
+
 /** Página de gestão. Cada seção decide, pelo estado do evento, se aparece. */
 export async function renderManagement(
   db: Db,
@@ -135,6 +149,7 @@ export async function renderManagement(
       ${dashboardSection(dashboard)}
       ${checkInSection(event)}
       ${publishSection(event)}
-      ${editSection(event, { form, errors })}`,
+      ${editSection(event, { form, errors })}
+      ${cancelSection(event)}`,
   });
 }

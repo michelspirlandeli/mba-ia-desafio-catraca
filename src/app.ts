@@ -8,6 +8,7 @@ import type { Pool } from './db/pool.ts';
 import { registerOrganizerRoutes } from './events/organizer-routes.ts';
 import { registerStorefrontRoutes } from './events/storefront-routes.ts';
 import { registerErrorPages } from './http/errors.ts';
+import { registerMyTicketsRoutes } from './storefront/my-tickets-routes.ts';
 import { registerPurchaseRoutes } from './storefront/routes.ts';
 
 export type AppContext = { pool: Pool; config: Config };
@@ -34,6 +35,7 @@ export function buildApp(
   registerOrganizerRoutes(app, context);
   registerStorefrontRoutes(app, context);
   registerPurchaseRoutes(app, context);
+  registerMyTicketsRoutes(app, context);
 
   return app;
 }

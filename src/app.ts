@@ -6,9 +6,8 @@ import { registerAccountRoutes } from './accounts/routes.ts';
 import type { Config } from './config.ts';
 import type { Pool } from './db/pool.ts';
 import { registerOrganizerRoutes } from './events/organizer-routes.ts';
+import { registerStorefrontRoutes } from './events/storefront-routes.ts';
 import { registerErrorPages } from './http/errors.ts';
-import { html } from './http/html.ts';
-import { renderPage } from './http/layout.ts';
 
 export type AppContext = { pool: Pool; config: Config };
 
@@ -30,15 +29,9 @@ export function buildApp(
     return { status: 'ok' };
   });
 
-  app.get('/', async (request, reply) =>
-    renderPage(reply, request, {
-      title: 'Eventos',
-      body: html`<p>Nenhum evento à venda no momento.</p>`,
-    }),
-  );
-
   registerAccountRoutes(app, context);
   registerOrganizerRoutes(app, context);
+  registerStorefrontRoutes(app, context);
 
   return app;
 }

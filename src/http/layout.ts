@@ -20,8 +20,15 @@ const CSS = raw(`
   button { background: #1f3a5f; color: #fff; cursor: pointer; }
   nav button { padding: .2rem .6rem; border-color: #fff; }
   .error { color: #a11212; margin: 0; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; }
+  dt { font-weight: 600; }
+  dd { margin: 0; }
   .notice { background: #fff; border-left: 4px solid #1f3a5f; padding: .75rem 1rem; }
 `);
+
+/** Mensagem de erro de um campo ou formulário; some quando não há mensagem. */
+export const errorText = (message?: string): Html | false =>
+  message !== undefined && html`<p class="error" role="alert">${message}</p>`;
 
 function navigation(user: User | null): Html {
   if (!user) {

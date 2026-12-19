@@ -1,0 +1,118 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { requireRole } from '../accounts/guard.ts';
+import type { AppContext } from '../app.ts';
+import { formatDateTime } from '../format.ts';
+import { html } from '../http/html.ts';
+import { renderPage } from '../http/layout.ts';
+import {
+  type ChangeResult,
+  createEvent,
+  eventState,
+  findOwnedEvent,
+  listOwnedEvents,
+  publishEvent,
+  updateEvent,
+} from './events.ts';
+import { parseEventInput } from './input.ts';
+import {
+  eventForm,
+  type FormState,
+  managementPath,
+  renderManagement,
+  STATE_LABELS,
+} from './management.ts';
+
+type EventRequest = FastifyRequest<{ Params: { id: string } }>;
+
+function renderCreation(
+  reply: FastifyReply,
+  request: FastifyRequest,
+  state: FormState = {},
+  status = 200,
+) {
+  return renderPage(reply, request, {
+    title: 'Criar evento',
+    status,
+    body: eventForm('/organizador/eventos', 'Criar evento', state),
+  });
+}
+
+export function registerOrganizerRoutes(app: FastifyInstance, { pool }: AppContext): void {
+  const organizerOnly = { preHandler: requireRole('organizer') };
+  // `requireRole` já barrou quem não tem sessão de organizador.
+  const organizerId = (request: FastifyRequest) => (request.user as { id: string }).id;
+  const ownedEvent = (request: EventRequest) =>
+    findOwnedEvent(pool, organizerId(request), request.params.id);
+
+  /** Responde ao resultado de uma mudança: volta para a gestão ou explica a recusa. */
+  async function finishChange(request: EventRequest, reply: FastifyReply, result: ChangeResult) {
+    if (result === 'ok') return reply.redirect(managementPath(request.params.id), 303);
+    const event = result === 'cancelled' ? await ownedEvent(request) : null;
+    if (!event) return reply.callNotFound();
+    return renderManagement(reply, request, {
+      event,
+      status: 409,
+      error: 'Este evento foi cancelado e não pode mais ser alterado.',
+    });
+  }
+
+  app.get('/organizador', organizerOnly, async (request, reply) => {
+    const events = await listOwnedEvents(pool, organizerId(request));
+    return renderPage(reply, request, {
+      title: 'Meus eventos',
+      body: html`<p><a href="/organizador/eventos/novo">Criar evento</a></p>
+        ${
+          events.length === 0
+            ? html`<p>Você ainda não tem eventos.</p>`
+            : html`<ul>${events.map(
+                (event) => html`<li>
+                  <a href="${managementPath(event.id)}">${event.name}</a>:
+                  ${formatDateTime(event.startsAt)}, ${STATE_LABELS[eventState(event)]}
+                </li>`,
+              )}</ul>`
+        }`,
+    });
+  });
+
+  app.get('/organizador/eventos/novo', organizerOnly, async (request, reply) =>
+    renderCreation(reply, request),
+  );
+
+  app.post('/organizador/eventos', organizerOnly, async (request, reply) => {
+    const input = parseEventInput(request.body, new Date());
+    if (!input.ok) return renderCreation(reply, request, input, 422);
+    const id = await createEvent(pool, organizerId(request), input.value);
+    return reply.redirect(managementPath(id), 303);
+  });
+
+  app.get('/organizador/eventos/:id', organizerOnly, async (request: EventRequest, reply) => {
+    const event = await ownedEvent(request);
+    return event ? renderManagement(reply, request, { event }) : reply.callNotFound();
+  });
+
+  app.post(
+    '/organizador/eventos/:id/editar',
+    organizerOnly,
+    async (request: EventRequest, reply) => {
+      const input = parseEventInput(request.body, new Date());
+      if (!input.ok) {
+        const event = await ownedEvent(request);
+        if (!event) return reply.callNotFound();
+        if (event.cancelledAt) return finishChange(request, reply, 'cancelled');
+        const { form, errors } = input;
+        return renderManagement(reply, request, { event, status: 422, form, errors });
+      }
+      const key = { eventId: request.params.id, organizerId: organizerId(request) };
+      return finishChange(request, reply, await updateEvent(pool, key, input.value));
+    },
+  );
+
+  app.post(
+    '/organizador/eventos/:id/publicar',
+    organizerOnly,
+    async (request: EventRequest, reply) => {
+      const key = { eventId: request.params.id, organizerId: organizerId(request) };
+      return finishChange(request, reply, await publishEvent(pool, key));
+    },
+  );
+}

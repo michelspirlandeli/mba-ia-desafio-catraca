@@ -1,13 +1,13 @@
 import cookie from '@fastify/cookie';
 import formbody from '@fastify/formbody';
 import Fastify, { type FastifyInstance } from 'fastify';
-import { registerSession, requireRole } from './accounts/guard.ts';
+import { registerSession } from './accounts/guard.ts';
 import { registerAccountRoutes } from './accounts/routes.ts';
 import type { Config } from './config.ts';
 import type { Pool } from './db/pool.ts';
+import { registerOrganizerRoutes } from './events/organizer-routes.ts';
+import { registerStorefrontRoutes } from './events/storefront-routes.ts';
 import { registerErrorPages } from './http/errors.ts';
-import { html } from './http/html.ts';
-import { renderPage } from './http/layout.ts';
 
 export type AppContext = { pool: Pool; config: Config };
 
@@ -29,21 +29,9 @@ export function buildApp(
     return { status: 'ok' };
   });
 
-  app.get('/', async (request, reply) =>
-    renderPage(reply, request, {
-      title: 'Eventos',
-      body: html`<p>Nenhum evento à venda no momento.</p>`,
-    }),
-  );
-
   registerAccountRoutes(app, context);
-
-  app.get('/organizador', { preHandler: requireRole('organizer') }, async (request, reply) =>
-    renderPage(reply, request, {
-      title: 'Meus eventos',
-      body: html`<p>Você ainda não tem eventos.</p>`,
-    }),
-  );
+  registerOrganizerRoutes(app, context);
+  registerStorefrontRoutes(app, context);
 
   return app;
 }

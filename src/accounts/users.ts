@@ -13,15 +13,14 @@ export type FieldErrors = Partial<Record<keyof SignUpInput, string>>;
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
+export const isEmail = (value: string) => value.length <= MAX_EMAIL && EMAIL.test(value);
+
 export function validateSignUp({ name, email, password }: SignUpInput): FieldErrors {
   const errors: FieldErrors = {};
   if (!name.trim()) errors.name = 'Informe o nome.';
   else if (name.trim().length > MAX_NAME) errors.name = `Use até ${MAX_NAME} caracteres.`;
 
-  const normalized = normalizeEmail(email);
-  if (normalized.length > MAX_EMAIL || !EMAIL.test(normalized)) {
-    errors.email = 'Informe um e-mail válido.';
-  }
+  if (!isEmail(normalizeEmail(email))) errors.email = 'Informe um e-mail válido.';
   if (password.length < MIN_PASSWORD) {
     errors.password = `A senha precisa de pelo menos ${MIN_PASSWORD} caracteres.`;
   }

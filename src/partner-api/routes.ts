@@ -54,7 +54,12 @@ export function registerPartnerApi(app: FastifyInstance, { pool, config }: AppCo
       api.setErrorHandler((error: FastifyError, request, reply) => {
         // Os erros 4xx do Fastify são todos do corpo: malformado, grande ou de outro tipo.
         const status = error.statusCode ?? 500;
-        if (status >= 400 && status < 500) return sendError(reply, 'invalid_request');
+        if (status >= 400 && status < 500) {
+          // No corpo grande demais, o Fastify fecharia a conexão com o envio em curso, e o
+          // cliente poderia perder a resposta. Sem isso, o Node descarta o resto do corpo.
+          reply.removeHeader('connection');
+          return sendError(reply, 'invalid_request');
+        }
         request.log.error(error);
         return sendError(reply, 'internal_error');
       });

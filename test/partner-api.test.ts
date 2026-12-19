@@ -255,3 +255,10 @@ test('AC4: sem vaga responde 409 e não cria ingresso', async () => {
   assert.equal((await ticketsOf(eventId)).length, 1);
   assert.equal((await listed(eventId))?.availableSeats, 0);
 });
+
+test('corpo grande demais não fecha a conexão com o envio em curso', async () => {
+  // Fechar ali faria o cliente que ainda envia perder a resposta.
+  const response = await post(newId('evt'), 'x'.repeat(2 * 1024 * 1024));
+  assert.equal(response.statusCode, 422);
+  assert.notEqual(response.headers.connection, 'close');
+});

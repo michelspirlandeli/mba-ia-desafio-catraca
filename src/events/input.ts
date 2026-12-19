@@ -16,7 +16,10 @@ export type EventInput = {
 export type EventForm = Record<'name' | 'startsAt' | 'venue' | 'capacity' | 'price', string>;
 export type EventErrors = Partial<EventForm>;
 
-type Parsed = { ok: true; value: EventInput } | { ok: false; form: EventForm; errors: EventErrors };
+type Parsed = { form: EventForm } & (
+  | { ok: true; value: EventInput }
+  | { ok: false; errors: EventErrors }
+);
 
 function textError(value: string, missing: string): string | undefined {
   if (!value) return missing;
@@ -74,6 +77,7 @@ export function parseEventInput(body: unknown, now: Date): Parsed {
   }
   return {
     ok: true,
+    form,
     value: { name: form.name, startsAt, venue: form.venue, capacity, priceCents },
   };
 }

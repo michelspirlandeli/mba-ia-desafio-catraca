@@ -1,4 +1,4 @@
-import Fastify from 'fastify';
+import { buildApp } from './app.ts';
 import { loadConfig } from './config.ts';
 import { migrate } from './db/migrate.ts';
 import { createPool } from './db/pool.ts';
@@ -6,8 +6,7 @@ import { seed } from './db/seed.ts';
 
 const config = loadConfig(process.env);
 const pool = createPool(config.databaseUrl);
-const app = Fastify();
-app.get('/healthz', async () => ({ status: 'ok' }));
+const app = buildApp({ pool, config }, { logger: true });
 
 await migrate(pool);
 await seed(pool);

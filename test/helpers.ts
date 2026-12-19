@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
+import { SESSION_COOKIE } from '../src/accounts/session.ts';
 import { buildApp } from '../src/app.ts';
 import { type Config, loadConfig } from '../src/config.ts';
 import { migrate } from '../src/db/migrate.ts';
@@ -45,4 +46,31 @@ export async function createTestApp(overrides: Partial<Config> = {}): Promise<Te
       await runAsAdmin(`DROP DATABASE ${name} WITH (FORCE)`);
     },
   };
+}
+
+/** Envia um formulário, com o cookie de sessão se houver. */
+export function postForm(
+  app: FastifyInstance,
+  url: string,
+  fields: Record<string, string>,
+  cookie = '',
+) {
+  return app.inject({
+    method: 'POST',
+    url,
+    headers: { 'content-type': 'application/x-www-form-urlencoded', cookie },
+    payload: new URLSearchParams(fields).toString(),
+  });
+}
+
+/** Cabeçalho `Cookie` a partir da resposta que abriu a sessão. */
+export function sessionCookie(response: { cookies: { name: string; value: string }[] }): string {
+  const cookie = response.cookies.find(({ name }) => name === SESSION_COOKIE);
+  if (!cookie?.value) throw new Error('A resposta não abriu sessão');
+  return `${cookie.name}=${cookie.value}`;
+}
+
+/** Entra e devolve o cabeçalho `Cookie`. */
+export async function login(app: FastifyInstance, email: string, password: string) {
+  return sessionCookie(await postForm(app, '/entrar', { email, password }));
 }

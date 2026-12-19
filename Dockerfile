@@ -14,6 +14,7 @@ CMD ["node", "scripts/checks.mjs"]
 FROM base AS app
 ENV NODE_ENV=production
 COPY --from=prod-deps /app/node_modules ./node_modules
+COPY migrations ./migrations
 COPY src ./src
 USER node
 EXPOSE 3000

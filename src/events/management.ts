@@ -1,0 +1,100 @@
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import { formatAmount, formatDateTime, formatMoney, toDateTimeField } from '../format.ts';
+import { type Html, html } from '../http/html.ts';
+import { errorText, renderPage } from '../http/layout.ts';
+import { type EventRecord, type EventState, eventState } from './events.ts';
+import type { EventErrors, EventForm } from './input.ts';
+
+export type FormState = { form?: EventForm; errors?: EventErrors };
+type ManagementPage = FormState & { event: EventRecord; status?: number; error?: string };
+
+export const STATE_LABELS: Record<EventState, string> = {
+  draft: 'Rascunho',
+  published: 'Publicado',
+  cancelled: 'Cancelado',
+};
+
+export const managementPath = (eventId: string) => `/organizador/eventos/${eventId}`;
+
+/** Formulário de criação e de edição. Sem validação no HTML: quem responde é o servidor. */
+export function eventForm(action: string, submit: string, { form, errors = {} }: FormState): Html {
+  return html`<form class="stack" method="post" action="${action}">
+    <label for="name">Nome</label>
+    <input id="name" name="name" value="${form?.name}">
+    ${errorText(errors.name)}
+    <label for="startsAt">Data e hora de início (horário de Brasília)</label>
+    <input id="startsAt" name="startsAt" type="datetime-local" value="${form?.startsAt}">
+    ${errorText(errors.startsAt)}
+    <label for="venue">Local</label>
+    <input id="venue" name="venue" value="${form?.venue}">
+    ${errorText(errors.venue)}
+    <label for="capacity">Lotação</label>
+    <input id="capacity" name="capacity" inputmode="numeric" value="${form?.capacity}">
+    ${errorText(errors.capacity)}
+    <label for="price">Preço (R$)</label>
+    <input id="price" name="price" inputmode="decimal" value="${form?.price}">
+    ${errorText(errors.price)}
+    <button type="submit">${submit}</button>
+  </form>`;
+}
+
+const currentValues = (event: EventRecord): EventForm => ({
+  name: event.name,
+  startsAt: toDateTimeField(event.startsAt),
+  venue: event.venue,
+  capacity: String(event.capacity),
+  price: formatAmount(event.priceCents),
+});
+
+function detailsSection(event: EventRecord): Html {
+  return html`<section>
+    <h2>Dados do evento</h2>
+    <dl>
+      <dt>Estado</dt><dd>${STATE_LABELS[eventState(event)]}</dd>
+      <dt>Data</dt><dd>${formatDateTime(event.startsAt)}</dd>
+      <dt>Local</dt><dd>${event.venue}</dd>
+      <dt>Lotação</dt><dd>${event.capacity}</dd>
+      <dt>Preço</dt><dd>${formatMoney(event.priceCents)}</dd>
+    </dl>
+  </section>`;
+}
+
+function publishSection(event: EventRecord): Html | false {
+  return (
+    eventState(event) === 'draft' &&
+    html`<section>
+      <h2>Publicar</h2>
+      <p>Depois de publicado, o evento aparece na vitrine e pode ser vendido.</p>
+      <form method="post" action="${managementPath(event.id)}/publicar">
+        <button type="submit">Publicar evento</button>
+      </form>
+    </section>`
+  );
+}
+
+function editSection(event: EventRecord, { form = currentValues(event), errors }: FormState) {
+  return (
+    eventState(event) !== 'cancelled' &&
+    html`<section>
+      <h2>Editar</h2>
+      ${eventForm(`${managementPath(event.id)}/editar`, 'Salvar alterações', { form, errors })}
+    </section>`
+  );
+}
+
+/** Página de gestão. Cada seção decide, pelo estado do evento, se aparece. */
+export function renderManagement(
+  reply: FastifyReply,
+  request: FastifyRequest,
+  { event, status, error, form, errors }: ManagementPage,
+): FastifyReply {
+  return renderPage(reply, request, {
+    title: event.name,
+    status,
+    body: html`<p><a href="/organizador">Voltar para meus eventos</a></p>
+      ${errorText(error)}
+      ${detailsSection(event)}
+      ${publishSection(event)}
+      ${editSection(event, { form, errors })}`,
+  });
+}

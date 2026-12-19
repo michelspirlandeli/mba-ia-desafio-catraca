@@ -6,6 +6,8 @@ import { type Config, loadConfig } from '../src/config.ts';
 import { migrate } from '../src/db/migrate.ts';
 import { createPool, type Pool } from '../src/db/pool.ts';
 import { seed } from '../src/db/seed.ts';
+import type { EventForm } from '../src/events/input.ts';
+import { toDateTimeField } from '../src/format.ts';
 
 export type TestApp = {
   app: FastifyInstance;
@@ -73,4 +75,16 @@ export function sessionCookie(response: { cookies: { name: string; value: string
 /** Entra e devolve o cabeçalho `Cookie`. */
 export async function login(app: FastifyInstance, email: string, password: string) {
   return sessionCookie(await postForm(app, '/entrar', { email, password }));
+}
+
+/** Campos válidos do formulário de evento, com início daqui a 30 dias. */
+export function eventFields(fields: Partial<EventForm> = {}): EventForm {
+  return {
+    name: 'Show no bar',
+    startsAt: toDateTimeField(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)),
+    venue: 'Bar da Esquina',
+    capacity: '2',
+    price: '100,00',
+    ...fields,
+  };
 }

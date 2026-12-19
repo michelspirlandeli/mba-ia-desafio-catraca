@@ -1,8 +1,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { AppContext } from '../app.ts';
 import { formField } from '../http/form.ts';
-import { type Html, html } from '../http/html.ts';
-import { renderPage } from '../http/layout.ts';
+import { html } from '../http/html.ts';
+import { errorText, renderPage } from '../http/layout.ts';
 import { sessionToken } from './guard.ts';
 import {
   createSession,
@@ -23,8 +23,6 @@ type FormState = { status?: number; email?: string; error?: string };
 type SignUpState = { status?: number; input?: SignUpInput; errors?: FieldErrors };
 
 const homeOf = (user: User) => (user.role === 'organizer' ? '/organizador' : '/');
-const errorText = (message?: string): Html | false =>
-  message !== undefined && html`<p class="error" role="alert">${message}</p>`;
 
 function renderSignUp(
   reply: FastifyReply,

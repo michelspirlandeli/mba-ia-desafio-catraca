@@ -8,8 +8,23 @@ import type { Pool } from './db/pool.ts';
 import { registerOrganizerRoutes } from './events/organizer-routes.ts';
 import { registerStorefrontRoutes } from './events/storefront-routes.ts';
 import { registerErrorPages } from './http/errors.ts';
+import { registerPartnerApi } from './partner-api/routes.ts';
 
 export type AppContext = { pool: Pool; config: Config };
+
+/**
+ * Caminho com codificação inválida (`%zz`) segue como texto literal, para a rota
+ * responder como a qualquer id malformado, em vez do erro 400 do roteador.
+ */
+function decodablePath(url: string): string {
+  const [path = ''] = url.split('?', 1);
+  try {
+    decodeURIComponent(path);
+    return url;
+  } catch {
+    return path.replaceAll('%', '%25') + url.slice(path.length);
+  }
+}
 
 /** Monta a aplicação sem escutar porta. Cada feature registra aqui as suas rotas. */
 export function buildApp(
@@ -17,7 +32,12 @@ export function buildApp(
   { logger = false }: { logger?: boolean } = {},
 ): FastifyInstance {
   const { pool } = context;
-  const app = Fastify({ logger: logger && { level: 'warn' } });
+  const app = Fastify({
+    logger: logger && { level: 'warn' },
+    rewriteUrl: ({ url = '/' }) => decodablePath(url),
+    // Um id longo demais chega à rota, que o trata como qualquer id malformado.
+    routerOptions: { maxParamLength: 16_384 },
+  });
   app.register(cookie);
   app.register(formbody);
 
@@ -32,6 +52,7 @@ export function buildApp(
   registerAccountRoutes(app, context);
   registerOrganizerRoutes(app, context);
   registerStorefrontRoutes(app, context);
+  registerPartnerApi(app, context);
 
   return app;
 }

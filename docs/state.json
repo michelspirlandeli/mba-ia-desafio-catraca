@@ -1,0 +1,14 @@
+{
+  "project": "Catraca",
+  "updatedAt": "2026-12-19",
+  "statusValues": ["pending", "in_progress", "in_evaluation", "done"],
+  "features": [
+    { "id": "F01", "name": "Fundação, contas e acesso", "dir": "docs/features/F01-fundacao-contas", "wave": 1, "dependsOn": [], "status": "in_progress", "latestReport": null },
+    { "id": "F02", "name": "Eventos e vitrine", "dir": "docs/features/F02-eventos-vitrine", "wave": 2, "dependsOn": ["F01"], "status": "pending", "latestReport": null },
+    { "id": "F03", "name": "Núcleo de venda e gateway", "dir": "docs/features/F03-venda-gateway", "wave": 3, "dependsOn": ["F01", "F02"], "status": "pending", "latestReport": null },
+    { "id": "F04", "name": "Compra na vitrine e Meus ingressos", "dir": "docs/features/F04-compra-vitrine", "wave": 4, "dependsOn": ["F01", "F02", "F03"], "status": "pending", "latestReport": null },
+    { "id": "F05", "name": "API de parceiros", "dir": "docs/features/F05-api-parceiros", "wave": 4, "dependsOn": ["F01", "F02", "F03"], "status": "pending", "latestReport": null },
+    { "id": "F06", "name": "Check-in e painel", "dir": "docs/features/F06-checkin-painel", "wave": 4, "dependsOn": ["F01", "F02", "F03"], "status": "pending", "latestReport": null },
+    { "id": "F07", "name": "Cancelamento de evento", "dir": "docs/features/F07-cancelamento", "wave": 5, "dependsOn": ["F01", "F02", "F03", "F04", "F05", "F06"], "status": "pending", "latestReport": null }
+  ]
+}

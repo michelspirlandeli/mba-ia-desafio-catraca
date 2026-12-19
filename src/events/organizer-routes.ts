@@ -2,8 +2,10 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { requireRole } from '../accounts/guard.ts';
 import type { AppContext } from '../app.ts';
 import { formatDateTime } from '../format.ts';
+import { formField } from '../http/form.ts';
 import { html } from '../http/html.ts';
 import { renderPage } from '../http/layout.ts';
+import { CHECK_IN_MESSAGES, checkIn } from '../operations/checkin.ts';
 import {
   type ChangeResult,
   createEvent,
@@ -119,6 +121,19 @@ export function registerOrganizerRoutes(app: FastifyInstance, { pool }: AppConte
     async (request: EventRequest, reply) => {
       const key = { eventId: request.params.id, organizerId: organizerId(request) };
       return finishChange(request, reply, await publishEvent(pool, key));
+    },
+  );
+
+  app.post(
+    '/organizador/eventos/:id/check-in',
+    organizerOnly,
+    async (request: EventRequest, reply) => {
+      const key = { eventId: request.params.id, organizerId: organizerId(request) };
+      const result = await checkIn(pool, { ...key, code: formField(request.body, 'code') });
+      // Lido depois do check-in, para a página já trazer o estado que ele encontrou.
+      const event = result && (await ownedEvent(request));
+      if (!event) return reply.callNotFound();
+      return renderManagement(pool, reply, request, { event, notice: CHECK_IN_MESSAGES[result] });
     },
   );
 }

@@ -8,7 +8,12 @@ import { type EventRecord, type EventState, eventState } from './events.ts';
 import type { EventErrors, EventForm } from './input.ts';
 
 export type FormState = { form?: EventForm; errors?: EventErrors };
-type ManagementPage = FormState & { event: EventRecord; status?: number; error?: string };
+type ManagementPage = FormState & {
+  event: EventRecord;
+  status?: number;
+  error?: string;
+  notice?: string;
+};
 
 export const STATE_LABELS: Record<EventState, string> = {
   draft: 'Rascunho',
@@ -75,6 +80,20 @@ function dashboardSection(dashboard: Dashboard): Html {
   </section>`;
 }
 
+function checkInSection(event: EventRecord): Html | false {
+  return (
+    eventState(event) !== 'draft' &&
+    html`<section>
+      <h2>Check-in</h2>
+      <form class="stack" method="post" action="${managementPath(event.id)}/check-in">
+        <label for="code">Código do ingresso</label>
+        <input id="code" name="code" autocomplete="off" autocapitalize="characters">
+        <button type="submit">Registrar entrada</button>
+      </form>
+    </section>`
+  );
+}
+
 function publishSection(event: EventRecord): Html | false {
   return (
     eventState(event) === 'draft' &&
@@ -103,7 +122,7 @@ export async function renderManagement(
   db: Db,
   reply: FastifyReply,
   request: FastifyRequest,
-  { event, status, error, form, errors }: ManagementPage,
+  { event, status, error, notice, form, errors }: ManagementPage,
 ): Promise<FastifyReply> {
   const dashboard = await getDashboard(db, event);
   return renderPage(reply, request, {
@@ -111,8 +130,10 @@ export async function renderManagement(
     status,
     body: html`<p><a href="/organizador">Voltar para meus eventos</a></p>
       ${errorText(error)}
+      ${notice !== undefined && html`<p class="notice" role="status"><strong>${notice}</strong></p>`}
       ${detailsSection(event)}
       ${dashboardSection(dashboard)}
+      ${checkInSection(event)}
       ${publishSection(event)}
       ${editSection(event, { form, errors })}`,
   });

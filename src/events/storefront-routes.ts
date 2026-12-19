@@ -4,8 +4,6 @@ import { formatDateTime, formatMoney } from '../format.ts';
 import { type Html, html } from '../http/html.ts';
 import { renderPage } from '../http/layout.ts';
 import { type EventWithSeats, listOnSaleWithSeats } from '../tickets/on-sale.ts';
-import { availableSeats, countOccupied } from '../tickets/seats.ts';
-import { getOnSale } from './events.ts';
 
 const eventDetails = (event: EventWithSeats): Html => html`<dl>
   <dt>Data</dt><dd>${formatDateTime(event.startsAt)}</dd>
@@ -18,7 +16,7 @@ const eventDetails = (event: EventWithSeats): Html => html`<dl>
 export function renderEventPage(
   reply: FastifyReply,
   request: FastifyRequest,
-  { event, purchase, status }: { event: EventWithSeats; purchase?: Html; status?: number },
+  { event, purchase, status }: { event: EventWithSeats; purchase: Html; status?: number },
 ): FastifyReply {
   return renderPage(reply, request, {
     title: event.name,
@@ -44,12 +42,5 @@ export function registerStorefrontRoutes(app: FastifyInstance, { pool }: AppCont
               </article>`,
             )}`,
     });
-  });
-
-  app.get<{ Params: { id: string } }>('/eventos/:id', async (request, reply) => {
-    const event = await getOnSale(pool, request.params.id);
-    if (!event) return reply.callNotFound();
-    const seats = availableSeats(event, await countOccupied(pool, event.id));
-    return renderEventPage(reply, request, { event: { ...event, availableSeats: seats } });
   });
 }

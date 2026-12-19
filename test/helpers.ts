@@ -5,8 +5,9 @@ import { buildApp } from '../src/app.ts';
 import { type Config, loadConfig } from '../src/config.ts';
 import { migrate } from '../src/db/migrate.ts';
 import { createPool, type Pool } from '../src/db/pool.ts';
-import { seed } from '../src/db/seed.ts';
-import type { EventForm } from '../src/events/input.ts';
+import { SEED_USERS, seed } from '../src/db/seed.ts';
+import { createEvent, type OwnedEventKey, publishEvent } from '../src/events/events.ts';
+import type { EventForm, EventInput } from '../src/events/input.ts';
 import { toDateTimeField } from '../src/format.ts';
 
 export type TestApp = {
@@ -87,4 +88,44 @@ export function eventFields(fields: Partial<EventForm> = {}): EventForm {
     price: '100,00',
     ...fields,
   };
+}
+
+export async function userIdByEmail(pool: Pool, email: string): Promise<string> {
+  const { rows } = await pool.query<{ id: string }>('SELECT id FROM users WHERE email = $1', [
+    email,
+  ]);
+  if (!rows[0]) throw new Error(`Usuário ${email} não existe`);
+  return rows[0].id;
+}
+
+/** Evento do organizador A, já à venda, com lotação 2 e preço de R$ 100,00 por padrão. */
+export async function createPublishedEvent(
+  pool: Pool,
+  input: Partial<EventInput> = {},
+): Promise<OwnedEventKey> {
+  const organizerId = await userIdByEmail(pool, SEED_USERS.organizerA.email);
+  const eventId = await createEvent(pool, organizerId, {
+    name: 'Show no bar',
+    startsAt: new Date('2099-12-05T21:00:00-03:00'),
+    venue: 'Bar da Esquina',
+    capacity: 2,
+    priceCents: 10_000,
+    ...input,
+  });
+  const key = { eventId, organizerId };
+  await publishEvent(pool, key);
+  return key;
+}
+
+/** Espera até `total` conexões deste banco estarem paradas em uma trava. */
+export async function waitForBlocked(pool: Pool, total: number): Promise<void> {
+  const deadline = Date.now() + 5_000;
+  for (let blocked = 0; blocked < total; ) {
+    if (Date.now() > deadline) throw new Error(`${blocked} de ${total} conexões na trava`);
+    const { rows } = await pool.query(
+      `SELECT count(*)::int AS blocked FROM pg_stat_activity
+       WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+    );
+    blocked = rows[0].blocked;
+  }
 }

@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import { withTransaction } from '../src/db/pool.ts';
 import { SEED_USERS } from '../src/db/seed.ts';
-import { createEvent } from '../src/events/events.ts';
+import { createEvent, lockEvent } from '../src/events/events.ts';
+import { newId } from '../src/ids.ts';
+import { checkIn } from '../src/operations/checkin.ts';
 import { settleDuePayments } from '../src/payments/worker.ts';
 import { purchaseTicket } from '../src/tickets/purchase.ts';
 import type { TicketStatus } from '../src/tickets/status.ts';
@@ -14,6 +17,7 @@ import {
   shownMetrics,
   type TestApp,
   userIdByEmail,
+  waitForBlocked,
 } from './helpers.ts';
 
 const INVALID = 'Ingresso inválido para este evento';
@@ -26,12 +30,14 @@ const MESSAGES = [INVALID, CANCELLED, NOT_CONFIRMED, USED, ADMITTED];
 let t: TestApp;
 let asA: string;
 let asB: string;
+let asParticipant: string;
 before(async () => {
   t = await createTestApp({ gatewayDelayScale: 0 });
-  const { organizerA, organizerB } = SEED_USERS;
-  [asA, asB] = await Promise.all([
+  const { organizerA, organizerB, participant } = SEED_USERS;
+  [asA, asB, asParticipant] = await Promise.all([
     login(t.app, organizerA.email, organizerA.password),
     login(t.app, organizerB.email, organizerB.password),
+    login(t.app, participant.email, participant.password),
   ]);
 });
 after(() => t.close());
@@ -210,4 +216,63 @@ test('AC1: sem check-in, a página não cita mensagem; o campo aparece depois de
   const cancelled = (await get(eventId)).body;
   assert.ok(!draft.includes(field) && published.includes(field) && cancelled.includes(field));
   for (const body of [draft, published, cancelled]) assert.deepEqual(shownMessages(body), []);
+});
+
+test('AC2: dez check-ins simultâneos do mesmo código liberam uma única entrada', async () => {
+  for (let round = 0; round < 5; round++) {
+    const { eventId } = await createPublishedEvent(t.pool);
+    const { code } = await buy(eventId);
+    const responses = await Promise.all(Array.from({ length: 10 }, () => post(eventId, code)));
+    const messages = responses.flatMap(({ body }) => shownMessages(body)).sort();
+    assert.deepEqual(messages, [ADMITTED, ...Array(9).fill(USED)]);
+    assert.equal(shownMetrics((await get(eventId)).body).checkins, '1');
+  }
+});
+
+test('AC2: check-ins parados juntos na trava entram um de cada vez', async () => {
+  const key = await createPublishedEvent(t.pool);
+  const { code } = await buy(key.eventId);
+  let waiting: Promise<unknown[]> | undefined;
+  await withTransaction(t.pool, async (client) => {
+    await lockEvent(client, key.eventId);
+    waiting = Promise.all(Array.from({ length: 5 }, () => checkIn(t.pool, { ...key, code })));
+    await waitForBlocked(t.pool, 5);
+  });
+  assert.deepEqual((await waiting)?.sort(), ['admitted', ...Array(4).fill('already_used')]);
+});
+
+test('o check-in que esperou o cancelamento enxerga o evento cancelado', async () => {
+  const key = await createPublishedEvent(t.pool);
+  const { id, code } = await buy(key.eventId);
+  let waiting: Promise<unknown> | undefined;
+  await withTransaction(t.pool, async (client) => {
+    await lockEvent(client, key.eventId);
+    waiting = checkIn(t.pool, { ...key, code });
+    await waitForBlocked(t.pool, 1);
+    await client.query('UPDATE events SET cancelled_at = now() WHERE id = $1', [key.eventId]);
+  });
+  assert.equal(await waiting, 'event_cancelled');
+  assert.equal(await checkedInAt(id), null);
+});
+
+test('X-01-06: só o dono vê o painel e faz check-in', async () => {
+  const { eventId } = await createPublishedEvent(t.pool, { name: 'Segredo de A' });
+  const { id, code } = await buy(eventId);
+  for (const [cookie, status] of [
+    [asB, 404],
+    [asParticipant, 403],
+    ['', 303],
+  ] as const) {
+    for (const response of [await get(eventId, cookie), await post(eventId, code, cookie)]) {
+      assert.equal(response.statusCode, status);
+      if (status === 303) assert.equal(response.headers.location, '/entrar');
+      assert.deepEqual(shownMessages(response.body), []);
+      assert.doesNotMatch(response.body, /Segredo de A|data-metric/);
+    }
+  }
+  assert.equal(await checkedInAt(id), null);
+  for (const unknown of [newId('evt'), 'abc', '%00']) {
+    assert.equal((await post(unknown, code)).statusCode, 404);
+  }
+  assert.equal(await messageFor(eventId, code), ADMITTED);
 });

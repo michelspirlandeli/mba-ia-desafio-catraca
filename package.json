@@ -11,7 +11,8 @@
     "up": "node scripts/up.mjs",
     "down": "node scripts/down.mjs",
     "reset": "node scripts/reset.mjs",
-    "gates": "node scripts/gates.mjs"
+    "gates": "node scripts/gates.mjs",
+    "flow": "node scripts/flow.mjs"
   },
   "dependencies": {
     "@fastify/cookie": "11.1.6",

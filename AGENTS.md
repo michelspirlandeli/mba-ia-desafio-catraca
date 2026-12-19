@@ -12,6 +12,7 @@ Só exigem Docker e Node.js no host; nenhum pede `npm install`.
 | `npm run down` | Encerra tudo que a subida iniciou (os dados ficam no volume) |
 | `npm run reset` | Igual ao `down`, apagando também os dados |
 | `npm run gates` | Checagem de tipos, lint e testes em contêineres próprios, sem tocar no ambiente de `up` |
+| `npm run flow` | Com o ambiente no ar e o gateway no tempo padrão, executa os passos 2 a 16 do fluxo do avaliador por HTTP |
 
 Para ter ambientes simultâneos (worktrees, avaliação), use nome e porta próprios em **todos** os comandos:
 

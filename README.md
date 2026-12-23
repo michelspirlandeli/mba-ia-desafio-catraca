@@ -60,12 +60,12 @@ Cada pasta de feature tem spec, plano, contrato e relatórios:
 
 A wave 4 (F04, F05 e F06) foi implementada ao mesmo tempo por três agentes, cada um na sua branch e worktree, a partir do commit marcado com a tag `wave-4-base`.
 
-<!-- PRs: preencher na publicação -->
+
 | Feature | Branch | PR |
 |---|---|---|
-| F04 | `feat/f04-compra-vitrine` | pendente de publicação |
-| F05 | `feat/f05-api-parceiros` | pendente de publicação |
-| F06 | `feat/f06-checkin-painel` | pendente de publicação |
+| F04 | `feat/f04-compra-vitrine` | [#1](https://github.com/michelspirlandeli/mba-ia-desafio-catraca./pull/1) |
+| F05 | `feat/f05-api-parceiros` | [#2](https://github.com/michelspirlandeli/mba-ia-desafio-catraca./pull/2) |
+| F06 | `feat/f06-checkin-painel` | [#3](https://github.com/michelspirlandeli/mba-ia-desafio-catraca./pull/3) |
 
 ## Decisões
 

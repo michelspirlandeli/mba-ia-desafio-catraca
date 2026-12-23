@@ -36,6 +36,7 @@ function navigation(user: User | null): Html {
   }
   return html`<a href="/">Eventos</a>
     ${user.role === 'organizer' && html`<a href="/organizador">Meus eventos</a>`}
+    ${user.role === 'participant' && html`<a href="/meus-ingressos">Meus ingressos</a>`}
     <span class="user">${user.name}</span>
     <form method="post" action="/sair"><button type="submit">Sair</button></form>`;
 }
